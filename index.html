@@ -515,9 +515,11 @@ body.reading{overflow:hidden}
 .cologo.big{width:72px;height:72px}
 .vcard{flex:0 0 220px;width:220px;display:flex;flex-direction:column;gap:6px;background:none;border:0;padding:0;color:var(--text);text-align:right}
 .vcard.wide{width:auto}
-.yseries .vthumb{aspect-ratio:16/9}
+/* بوستر سلاسل اليوتيوب: طولي مثل المسلسلات */
+.ygrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px 12px}
+.yseries .vthumb.big{aspect-ratio:2/3;height:auto}
 .yhero{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;margin:0 0 20px}
-.yheroimg{flex:1 1 420px;max-width:640px;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:var(--raised);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.yheroimg{flex:0 0 auto;width:min(220px,42vw);aspect-ratio:2/3;border-radius:16px;overflow:hidden;background:var(--raised);box-shadow:0 10px 30px rgba(0,0,0,.4)}
 .yheroimg img{width:100%;height:100%;object-fit:cover}
 .yherotxt{flex:1 1 240px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .yherotxt .ptitle2{margin:0}
@@ -1940,13 +1942,13 @@ function renderYT(box, n) {
     }
     hero.appendChild(ht); box.appendChild(hero);
     if (!n.kids) { box.appendChild(el('div', 'state', 'جارٍ التحميل…')); return; }
-    if (secs.length) { var gs = el('div', 'vgrid'); secs.forEach(function (s_) { gs.appendChild(secCard(s_)); }); box.appendChild(gs); }
+    if (secs.length) { var gs = el('div', 'ygrid'); secs.forEach(function (s_) { gs.appendChild(secCard(s_)); }); box.appendChild(gs); }
     if (loose.length) { var gl = el('div', 'vgrid'); loose.forEach(function (v) { gl.appendChild(vcard(v, true)); }); box.appendChild(gl); }
     if (!secs.length && !loose.length) box.appendChild(el('div', 'state', 'لا توجد حلقات بعد.'));
     return;
   }
   /* صفحة القناة: السلاسل بكفرها أول، بعدين الفيديوهات المنفردة */
-  if (secs.length) { box.appendChild(el('h3', '', 'السلاسل (' + secs.length + ')')); var g1 = el('div', 'vgrid'); secs.forEach(function (s_) { g1.appendChild(secCard(s_)); }); box.appendChild(g1); }
+  if (secs.length) { box.appendChild(el('h3', '', 'السلاسل (' + secs.length + ')')); var g1 = el('div', 'ygrid'); secs.forEach(function (s_) { g1.appendChild(secCard(s_)); }); box.appendChild(g1); }
   if (loose.length) { if (secs.length) box.appendChild(el('h3', '', 'فيديوهات')); var g0 = el('div', 'vgrid'); loose.forEach(function (v) { g0.appendChild(vcard(v, true)); }); box.appendChild(g0); }
   if (!secs.length && !loose.length) box.appendChild(el('div', 'state', 'لا توجد فيديوهات بعد.'));
 }
@@ -3278,7 +3280,7 @@ function renew() {
   if (!canRenew()) return false;
   sset('mk_silent', '1'); Intro.stop && Intro.stop(); location.replace(authUrl(true)); return true;
 }
-var APP_V = '1796256800';
+var APP_V = '1796258485';
 function checkUpdate() {
   if (APP_V === 'dev' || !onSite() || !navigator.onLine || !$('player').hidden) return;
   fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
