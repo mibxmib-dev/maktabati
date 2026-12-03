@@ -515,6 +515,12 @@ body.reading{overflow:hidden}
 .cologo.big{width:72px;height:72px}
 .vcard{flex:0 0 220px;width:220px;display:flex;flex-direction:column;gap:6px;background:none;border:0;padding:0;color:var(--text);text-align:right}
 .vcard.wide{width:auto}
+.yseries .vthumb{aspect-ratio:16/9}
+.yhero{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;margin:0 0 20px}
+.yheroimg{flex:1 1 420px;max-width:640px;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:var(--raised);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.yheroimg img{width:100%;height:100%;object-fit:cover}
+.yherotxt{flex:1 1 240px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.yherotxt .ptitle2{margin:0}
 .vthumb.big{width:100%;height:auto;aspect-ratio:16/9;border-radius:12px;border:1px solid var(--line)}
 .vcard:hover .vthumb,.vcard:focus-visible .vthumb{border-color:var(--accent)}
 .vdur{position:absolute;bottom:6px;left:6px;background:rgba(0,0,0,.75);color:#fff;font-size:12px;padding:1px 6px;border-radius:6px;direction:ltr;font-variant-numeric:tabular-nums}
@@ -1854,7 +1860,26 @@ function vcard(v, wide) {
   var cr = ytCreator(v); if (cr) b.appendChild(el('span', 'vmeta', cr.name));
   b.onclick = function () { ytPlay(v); }; return b;
 }
-function ytPlay(v) { var list = kids(v.parent).filter(function (k) { return !k.folder; }); queue = list.length ? list : [v]; play(Math.max(0, queue.indexOf(v))); }
+/* حلقات سلسلة يوتيوب: «اليوم الثاني - 2 l …» ترتّب برقم الحلقة مو بالحروف */
+function ytEpNo(name) { var m = name.replace(/\.[a-z0-9]{2,4}$/i, '').match(/(?:^|\s)[-–]\s*(\d{1,3})(?:\s|$)/) || name.match(/(?:ep|e|الحلقة|حلقة|part|جزء)\s*(\d{1,3})/i) || name.match(/^(\d{1,3})(?:\D|$)/); return m ? +m[1] : null; }
+function ytSort(list) {
+  var withNo = list.filter(function (v) { return ytEpNo(v.name) != null; }).length;
+  if (withNo < Math.max(2, list.length / 2)) return list;
+  return list.slice().sort(function (a, b) { var x = ytEpNo(a.name), y = ytEpNo(b.name); if (x == null) x = 1e9; if (y == null) y = 1e9; return x - y || (a.name < b.name ? -1 : 1); });
+}
+function secCover(s_) { var im = s_.images || [], c = im.filter(function (i) { return COVER_RE.test(i.name); })[0] || im[0]; if (c) return c; var vs = ytSort(videosUnder(s_)); return vs.length ? poster(vs[0]) : null; }
+/* كرت السلسلة: الكفر الخارجي، وتضغطه تدخل على الحلقات */
+function secCard(s_) {
+  var b = el('button', 'vcard wide yseries'); b.type = 'button';
+  var th = el('span', 'vthumb big'), p = secCover(s_); if (p) th.appendChild(img(p));
+  var vs = s_.kids ? videosUnder(s_) : [], seen = vs.filter(function (v) { return done()[v.id]; }).length;
+  if (vs.length) th.appendChild(el('span', 'vdur', vs.length + ' حلقة'));
+  if (vs.length && seen) { var pr = el('span', 'progline'), f = el('span'); f.style.width = Math.round(seen / vs.length * 100) + '%'; pr.appendChild(f); th.appendChild(pr); }
+  b.appendChild(th); b.appendChild(el('span', 'vname', s_.name));
+  b.appendChild(el('span', 'vmeta', seen ? 'شاهدت ' + seen + ' من ' + vs.length : 'سلسلة'));
+  b.onclick = function () { open(s_); }; return b;
+}
+function ytPlay(v) { var list = ytSort(kids(v.parent).filter(function (k) { return !k.folder; })); queue = list.length ? list : [v]; play(Math.max(0, queue.indexOf(v))); }
 function creatorChip(c) {
   var b = el('button', 'creator'); b.type = 'button';
   var av = el('span', 'avatar'), p = poster(c); if (p) av.appendChild(img(p)); else av.appendChild(el('span', 'chaninit', c.name.trim().charAt(0)));
@@ -1898,22 +1923,31 @@ function renderYT(box, n) {
     box.appendChild(seg);
     if (ytab === 'live') { liveBlock(box, n); return; }
   }
-  var secs = kids(n.id).filter(function (k) { return k.folder; }), loose = kids(n.id).filter(function (k) { return !k.folder; }), shown = 0;
-  if (loose.length) { var g0 = el('div', 'vgrid'); loose.forEach(function (v) { g0.appendChild(vcard(v, true)); }); box.appendChild(g0); shown++; }
-  secs.forEach(function (s) { ensure(s.id); });
-  if (secs.length > 1) {
-    var sel = secs.filter(function (s) { return s.id === seasonSel[n.id]; })[0] || secs[0];
-    var tabs = el('div', 'fchips seasons'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'الأقسام');
-    secs.forEach(function (s) { var b = el('button', 'fchip', s.name + (s.kids ? ' (' + videosUnder(s).length + ')' : '')); b.type = 'button'; b.setAttribute('aria-pressed', String(s === sel)); b.onclick = function () { seasonSel[n.id] = s.id; render(); }; tabs.appendChild(b); });
-    box.appendChild(tabs); secs = [sel];
+  var secs = kids(n.id).filter(function (k) { return k.folder && !isHidden(k.id); }), loose = ytSort(kids(n.id).filter(function (k) { return !k.folder; }));
+  secs.forEach(function (s_) { ensure(s_.id); });
+  if (n.parent !== ytRoot(n).id) {
+    /* صفحة السلسلة: الكفر فوق، بعدين الحلقات بالترتيب */
+    var all = ytSort(videosUnder(n)), cv = secCover(n);
+    box.removeChild(head);
+    var hero = el('div', 'yhero'); if (cv) { var hi = el('span', 'yheroimg'); hi.appendChild(img(cv)); hero.appendChild(hi); }
+    var ht = el('div', 'yherotxt'), cr = ytCreator(n); if (cr && cr.id !== n.id) ht.appendChild(el('span', 'vmeta', cr.name));
+    ht.appendChild(el('h2', 'ptitle2', n.name)); if (all.length) ht.appendChild(el('span', 'vmeta', all.length + ' حلقة'));
+    if (all.length) {
+      var nx = all.filter(function (v) { return posOf(v); })[0] || all.filter(function (v) { return !done()[v.id]; })[0] || all[0];
+      var go = el('button', 'btn primary'); go.type = 'button'; go.appendChild(icon('M8 5v14l11-7z', 18, true));
+      go.appendChild(document.createTextNode(nx === all[0] && !posOf(nx) ? 'شغّل من الحلقة الأولى' : 'كمّل: ' + disp(nx))); go.onclick = function () { ytPlay(nx); };
+      ht.appendChild(go);
+    }
+    hero.appendChild(ht); box.appendChild(hero);
+    if (!n.kids) { box.appendChild(el('div', 'state', 'جارٍ التحميل…')); return; }
+    if (secs.length) { var gs = el('div', 'vgrid'); secs.forEach(function (s_) { gs.appendChild(secCard(s_)); }); box.appendChild(gs); }
+    if (loose.length) { var gl = el('div', 'vgrid'); loose.forEach(function (v) { gl.appendChild(vcard(v, true)); }); box.appendChild(gl); }
+    if (!secs.length && !loose.length) box.appendChild(el('div', 'state', 'لا توجد حلقات بعد.'));
+    return;
   }
-  secs.forEach(function (s) {
-    var vs = videosUnder(s);
-    if (secs.length === 1 && kids(n.id).filter(function (k) { return k.folder; }).length === 1) box.appendChild(el('h3', '', s.name + (s.kids ? ' (' + vs.length + ')' : '')));
-    if (!s.kids) { box.appendChild(el('div', 'state', 'جارٍ التحميل…')); return; }
-    if (!vs.length) { box.appendChild(el('div', 'state small', 'لا توجد فيديوهات في هذا القسم بعد.')); return; }
-    var g = el('div', 'vgrid'); vs.forEach(function (v) { g.appendChild(vcard(v, true)); }); box.appendChild(g); shown++;
-  });
+  /* صفحة القناة: السلاسل بكفرها أول، بعدين الفيديوهات المنفردة */
+  if (secs.length) { box.appendChild(el('h3', '', 'السلاسل (' + secs.length + ')')); var g1 = el('div', 'vgrid'); secs.forEach(function (s_) { g1.appendChild(secCard(s_)); }); box.appendChild(g1); }
+  if (loose.length) { if (secs.length) box.appendChild(el('h3', '', 'فيديوهات')); var g0 = el('div', 'vgrid'); loose.forEach(function (v) { g0.appendChild(vcard(v, true)); }); box.appendChild(g0); }
   if (!secs.length && !loose.length) box.appendChild(el('div', 'state', 'لا توجد فيديوهات بعد.'));
 }
 function renderFolder(box) {
@@ -3244,7 +3278,7 @@ function renew() {
   if (!canRenew()) return false;
   sset('mk_silent', '1'); Intro.stop && Intro.stop(); location.replace(authUrl(true)); return true;
 }
-var APP_V = '1795781577';
+var APP_V = '1796256800';
 function checkUpdate() {
   if (APP_V === 'dev' || !onSite() || !navigator.onLine || !$('player').hidden) return;
   fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
