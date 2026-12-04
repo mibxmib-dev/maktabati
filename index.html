@@ -2459,9 +2459,14 @@ var COVER_RE = /(cover|غلاف|poster|folder\.)/i;
 function pagesOf(n) { return (n.images || []).filter(function (i) { return !COVER_RE.test(i.name); }); }
 /* كتاب = مجلد صور صفحات. إذا المجلد فيه ملفات PDF أو مجلدات، فهو سلسلة والصورة اللي فيه غلاف */
 function isBook(n) { return n.folder && pagesOf(n).length >= 2 && !(n.pdfs || []).length && !kids(n.id).some(function (k) { return k.folder; }); }
+/* صورة الغلاف الموجودة داخل المجلد نفسه (اسمها فيه cover، أو أول صورة إذا المجلد مو كتاب صور) */
+function ownCover(f) { var im = f.images || [], c = im.filter(function (i) { return COVER_RE.test(i.name); })[0]; return c || ((f.pdfs || []).length || kids(f.id).some(function (k) { return k.folder; }) ? im[0] || null : null); }
 function readCover(n, d) {
-  if (n.pdf) return n.thumb ? { id: n.id, thumb: n.thumb } : null;
+  /* عدد المجلة (PDF أو مجلد صور بدون غلاف): ياخذ غلاف المجلة نفسها */
+  var par = nodes[n.parent];
+  if (n.pdf) { var pc = par && par.id !== rootKey ? ownCover(par) : null; return pc || (n.thumb ? { id: n.id, thumb: n.thumb } : null); }
   d = d || 0; var im = n.images || [];
+  if (!d && !im.some(function (i) { return COVER_RE.test(i.name); }) && isBook(n) && par && par.id !== rootKey && !readItems(n).length) { var pc2 = ownCover(par); if (pc2) return pc2; }
   var named = im.filter(function (i) { return COVER_RE.test(i.name); })[0]; if (named || im[0]) return named || im[0];
   if ((n.pdfs || [])[0] && n.pdfs[0].thumb) return n.pdfs[0];
   if (d > 3) return null;
@@ -3294,7 +3299,7 @@ function renew() {
   if (!canRenew()) return false;
   sset('mk_silent', '1'); Intro.stop && Intro.stop(); location.replace(authUrl(true)); return true;
 }
-var APP_V = '1796263396';
+var APP_V = '1796377647';
 function checkUpdate() {
   if (APP_V === 'dev' || !onSite() || !navigator.onLine || !$('player').hidden) return;
   fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
