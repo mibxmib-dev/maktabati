@@ -968,7 +968,7 @@ function disp(v) {
   var t = titleOf(v), i = epInfo(v.name);
   if (t !== v && i) return 'الحلقة ' + i.e;
   /* حلقة بلا رقم في اسمها: نرقّمها حسب ترتيبها في موسمها */
-  if (t !== v && titleKind(t) === 'series') { var g = groups(t).filter(function (x) { return x.eps.indexOf(v) >= 0; })[0]; if (g) return 'الحلقة ' + (g.eps.indexOf(v) + 1); }
+  if (t !== v && seriesLike(titleKind(t))) { var g = groups(t).filter(function (x) { return x.eps.indexOf(v) >= 0; })[0]; if (g) return 'الحلقة ' + (g.eps.indexOf(v) + 1); }
   return tidy(clean(v.name)) || clean(v.name);
 }
 function dispSeason(v) {
@@ -988,12 +988,15 @@ function dispLong(v) {
   var i = epInfo(v.name), t = titleOf(v);
   if (t !== v && i && !i.s) { var gs0 = groups(t), g0 = gs0.length > 1 && gs0.filter(function (x) { return x.eps.indexOf(v) >= 0; })[0]; if (g0) return g0.name + ' · الحلقة ' + i.e; }
   if (t !== v && i) return (i.s ? 'الموسم ' + i.s + ' · ' : '') + 'الحلقة ' + i.e;
-  if (t !== v && titleKind(t) === 'series') { var gs = groups(t), g = gs.filter(function (x) { return x.eps.indexOf(v) >= 0; })[0]; if (g) return (gs.length > 1 ? g.name + ' · ' : '') + disp(v); }
+  if (t !== v && seriesLike(titleKind(t))) { var gs = groups(t), g = gs.filter(function (x) { return x.eps.indexOf(v) >= 0; })[0]; if (g) return (gs.length > 1 ? g.name + ' · ' : '') + disp(v); }
   return disp(v);
 }
 /* ===== التصنيف: شركة ← مسلسلات/أفلام ← عمل ← مواسم ← حلقات ===== */
 /* نتسامح مع الأخطاء الإملائية: «مسلسسلات»، «المسلسلات»، «أفلام»، «الافلام» */
 var SERIES_RE = /^(ال)?م+س+ل+س+ل+ا+ت+$|^(series|shows|tv shows)$/, MOVIE_RE = /^(ال)?ا+ف+ل+ا+م+$|^(movies|films)$/;
+/* قسم «برامج» جنب المسلسلات والأفلام: يتصرف مثل المسلسلات (حلقات ومواسم) */
+var PROG_RE = /^(ال)?ب+ر+ا+م+ج+$|^(ال)?برنامج$|^(programs?|tv programs)$/;
+function seriesLike(k) { return k === 'series' || k === 'program'; }
 var CAT = /^(مسلسلات|افلام|عربي|انجليزي|اجنبي|تركي|كوري|هندي|ياباني|انمي|كرتون|اطفال|series|shows|movies|films|arabic|english|foreign|turkish|korean|anime|kids|cartoon)$/;
 var SEASON = /(season|موسم|جزء|part|^s\d+(\s|$)|\ss\d{1,2}(\s|$))/;
 /* اسم الموسم للعرض: «S01» ← «الموسم 1»، و«S01 ENG» ← «الموسم 1 · إنجليزي» */
@@ -1007,7 +1010,7 @@ function seasonLabel(n) {
   var rest = (m[2] || '').trim().replace(/[()]/g, ''), extra = rest ? (SLANG[rest] || rest.split(/\s+/).map(function (w) { return SLANG[w] || SQUAL[w] || w; }).join(' ')) : '';
   return 'الموسم ' + m[1] + (extra ? ' · ' + extra : '');
 }
-function bucketKind(f) { var t = norm(f.name); return SERIES_RE.test(t) ? 'series' : MOVIE_RE.test(t) ? 'movie' : ''; }
+function bucketKind(f) { var t = norm(f.name); return SERIES_RE.test(t) ? 'series' : MOVIE_RE.test(t) ? 'movie' : PROG_RE.test(t) ? 'program' : ''; }
 /* مجلد عمل (مسلسل أو فيلم) أم مجلد تصنيف (شركة أو نوع أو لغة)؟ */
 /* يوتيوب: قناة يوتيوب ← قنوات صنّاع المحتوى ← أقسام (فلوقات، تحديات…) ← فيديوهات مستقلة */
 var YT_RE = /^(youtube|يوتيوب|يوتيوب)$/;
@@ -1595,7 +1598,7 @@ function card(n, sub) {
   b.onclick = function () { open(n); }; return b;
 }
 function contCard(t) {
-  var r = resumePoint(t), b = card(t, t.folder && titleKind(t) === 'series' ? (r.next ? 'التالي: ' : 'تابع: ') + dispSeason(r.ep) : 'تابع المشاهدة');
+  var r = resumePoint(t), b = card(t, t.folder && seriesLike(titleKind(t)) ? (r.next ? 'التالي: ' : 'تابع: ') + dispSeason(r.ep) : 'تابع المشاهدة');
   var pl = el('span', 'play mini over'); pl.appendChild(icon('M8 5v14l11-7z', 14, true)); b.querySelector('.tile').appendChild(pl);
   var pb = progressBar(r.ep); if (pb) b.querySelector('.tile').appendChild(pb);
   b.onclick = function () { playEpisode(r.ep); }; return b;
@@ -1671,9 +1674,10 @@ function dlAllBar(eps, name) {
   }
   return bar;
 }
+function hasPrograms() { return Object.keys(nodes).some(function (id) { var n = nodes[id]; return n.folder && n.kids && PROG_RE.test(norm(n.name)) && !isHidden(id); }); }
 function chips(box) {
   var c = el('div', 'fchips'); c.setAttribute('role', 'group'); c.setAttribute('aria-label', 'تصفية');
-  (offline ? [['dl', 'التحميلات']] : [['all', 'الكل'], ['series', 'مسلسلات'], ['movie', 'أفلام'], ['fav', 'المفضلة']].concat(IS_TV ? [] : [['dl', 'التحميلات']])).forEach(function (o) {
+  (offline ? [['dl', 'التحميلات']] : [['all', 'الكل'], ['series', 'مسلسلات']].concat(hasPrograms() ? [['program', 'برامج']] : []).concat([['movie', 'أفلام'], ['fav', 'المفضلة']]).concat(IS_TV ? [] : [['dl', 'التحميلات']])).forEach(function (o) {
     var b = el('button', 'fchip', o[1]); b.type = 'button'; b.setAttribute('aria-pressed', String(filter === o[0]));
     if (o[0] === 'fav') b.insertBefore(icon(HEART, 14, filter === 'fav'), b.firstChild);
     if (o[0] === 'dl') b.insertBefore(icon(IC_DL, 14), b.firstChild);
@@ -1760,7 +1764,7 @@ function renderHome(box) {
     row(box, 'المفضلة', favs().map(function (f) { return nodes[f.id]; }).filter(function (n) { return n && !isHidden(n.id); }));
     myLists().forEach(function (L) { row(box, L.name, L.items.map(function (i) { return nodes[i.id]; }).filter(function (n) { return n && !isHidden(n.id); })); });
   }
-  var any = false, kinds = filter === 'all' ? ['series', 'movie'] : [filter], label = { series: 'مسلسلات', movie: 'أفلام' }, loose = [], ytTops = [], readTops = [];
+  var any = false, kinds = filter === 'all' ? ['series', 'program', 'movie'] : [filter], label = { series: 'مسلسلات', program: 'برامج', movie: 'أفلام' }, loose = [], ytTops = [], readTops = [];
   kids(rootKey).forEach(function (top) {
     if (isHidden(top.id)) return;
     if (!top.folder) { loose.push(top); return; }
@@ -1815,8 +1819,8 @@ function renderTitle(box, t) {
   var info = el('div', 'tinfo');
   if (co) { var cb = el('button', 'eyebrow', co.name); cb.type = 'button'; cb.onclick = function () { open(co); }; info.appendChild(cb); }
   info.appendChild(el('h2', '', tidyTitle(t.name)));
-  var meta = [kind === 'series' ? 'مسلسل' : 'فيلم'];
-  if (kind === 'series') { if (gs.length > 1) meta.push(seas_(gs.length)); meta.push(eps_(eps.length)); }
+  var meta = [kind === 'series' ? 'مسلسل' : kind === 'program' ? 'برنامج' : 'فيلم'];
+  if (seriesLike(kind)) { if (gs.length > 1) meta.push(seas_(gs.length)); meta.push(eps_(eps.length)); }
   else if (eps.length === 1 && eps[0].dur) meta.push(fmt(eps[0].dur));
   info.appendChild(el('p', 'tmeta', meta.join(' · ')));
   /* نوضح إذا التطبيق لقى مقدمة/خاتمة لهذا المسلسل */
@@ -1829,7 +1833,7 @@ function renderTitle(box, t) {
   if (r.ep) {
     var pb = el('button', 'btn primary'); pb.type = 'button'; pb.appendChild(icon('M8 5v14l11-7z', 18, true));
     var at = posOf(r.ep), from = at ? ' من ' + clock(at.t) : '';
-    pb.appendChild(document.createTextNode(kind === 'series' ? (r.started ? (r.next ? 'شاهد التالي: ' : 'تابع: ') + dispSeason(r.ep) + from : 'شاهد ' + dispSeason(r.ep)) : (at ? 'تابع' + from : r.started ? 'تابع المشاهدة' : 'تشغيل')));
+    pb.appendChild(document.createTextNode(seriesLike(kind) ? (r.started ? (r.next ? 'شاهد التالي: ' : 'تابع: ') + dispSeason(r.ep) + from : 'شاهد ' + dispSeason(r.ep)) : (at ? 'تابع' + from : r.started ? 'تابع المشاهدة' : 'تشغيل')));
     pb.onclick = function () { playEpisode(r.ep); }; acts.appendChild(pb);
   }
   var on = isFav(t.id), fb = el('button', 'btn favbtn'); fb.type = 'button'; fb.setAttribute('aria-pressed', String(on));
@@ -3299,7 +3303,7 @@ function renew() {
   if (!canRenew()) return false;
   sset('mk_silent', '1'); Intro.stop && Intro.stop(); location.replace(authUrl(true)); return true;
 }
-var APP_V = '1796377647';
+var APP_V = '1796525800';
 function checkUpdate() {
   if (APP_V === 'dev' || !onSite() || !navigator.onLine || !$('player').hidden) return;
   fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
