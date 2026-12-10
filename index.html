@@ -860,9 +860,11 @@ var DELETED_RE = /^(ال)?(حلقات\s*)?(ال)?(محذوف[ةه]?|مخفي[ة�
     var opDirs = a.filter(function (k) { return nodes[k] && nodes[k].folder && OPEN_RE.test(nodes[k].name.trim()); });
     /* مجلد «بعد قليل» داخل المسلسل: فاصل يشتغل في البث المباشر قبل حلقات هذا المسلسل */
     var nxDirs = a.filter(function (k) { return nodes[k] && nodes[k].folder && UPNEXT_RE.test(nodes[k].name.trim()); });
-    var inDirs = a.filter(function (k) { return nodes[k] && nodes[k].folder && adDirs.indexOf(k) < 0 && opDirs.indexOf(k) < 0 && nxDirs.indexOf(k) < 0 && INTRO_DIR.test(nodes[k].name.trim()); });
-    a = a.filter(function (k) { return picDirs.indexOf(k) < 0 && adDirs.indexOf(k) < 0 && inDirs.indexOf(k) < 0 && opDirs.indexOf(k) < 0 && nxDirs.indexOf(k) < 0; });
-    var ads = [], intros = [], outros = [], opening = [], upnext = [];
+    /* مجلد «فواصل البث»: إعلانات تشتغل في البث المباشر بس، مو في المشاهدة العادية */
+    var laDirs = a.filter(function (k) { return nodes[k] && nodes[k].folder && LIVEADS_RE.test(nodes[k].name.trim()); });
+    var inDirs = a.filter(function (k) { return nodes[k] && nodes[k].folder && adDirs.indexOf(k) < 0 && opDirs.indexOf(k) < 0 && nxDirs.indexOf(k) < 0 && laDirs.indexOf(k) < 0 && INTRO_DIR.test(nodes[k].name.trim()); });
+    a = a.filter(function (k) { return picDirs.indexOf(k) < 0 && adDirs.indexOf(k) < 0 && inDirs.indexOf(k) < 0 && opDirs.indexOf(k) < 0 && nxDirs.indexOf(k) < 0 && laDirs.indexOf(k) < 0; });
+    var ads = [], intros = [], outros = [], opening = [], upnext = [], liveads = [];
     /* فيديو المقدمة أو الخاتمة محطوط مع الحلقات مباشرة (بدون مجلد): قصير واسمه فيه مقدمة/Intro أو خاتمة/Outro */
     /* افتتاحية القناة محطوطة مباشرة في مجلد القناة: فيديو قصير اسمه فيه افتتاحية / Ident / Opening */
     if (nd.parent === rootKey) a = a.filter(function (k) {
@@ -893,12 +895,13 @@ var DELETED_RE = /^(ال)?(حلقات\s*)?(ال)?(محذوف[ةه]?|مخفي[ة�
           (dirOut || OUTRO_RE.test(f.name) ? outros : intros).push(x);
         });
       }, function () {}); }))
+      .concat(laDirs.map(function (lid) { return loadKids(lid, force).then(function (k) { k.forEach(function (x) { if (nodes[x] && !nodes[x].folder) liveads.push(x); }); }, function () {}); }))
       .concat(nxDirs.map(function (xid) { return loadKids(xid, force).then(function (k) { k.forEach(function (x) { if (nodes[x] && !nodes[x].folder) upnext.push(x); }); }, function () {}); }))
       .concat(opDirs.map(function (oid) { return loadKids(oid, force).then(function (k) {
         k.forEach(function (x) { if (nodes[x] && !nodes[x].folder) opening.push({ id: x, name: nodes[x].name }); });
         (nodes[oid].auds || []).forEach(function (au) { opening.push({ id: au.id, name: au.name, audio: true }); });
       }, function () {}); })))
-      .then(function () { nd.ads = ads; nd.intros = intros; nd.outros = outros; nd.opening = opening; nd.upnext = upnext; nd.auds = auds; attachDubs(a, auds); return a; });
+      .then(function () { nd.ads = ads; nd.intros = intros; nd.outros = outros; nd.opening = opening; nd.upnext = upnext; nd.liveads = liveads; nd.auds = auds; attachDubs(a, auds); return a; });
   }).then(function (a) { nd.kids = dedupe(a); nd.images = imgs; nd.pdfs = pdfs; nd.loading = null; return nd.kids; }, function (e) { nd.loading = null; throw e; });
   return nd.loading;
 }
@@ -918,6 +921,7 @@ function attachDubs(ids, auds) {
 var OPEN_RE = /(افتتاح|welcome|ترحيب)/i;
 var INTRO_DIR = /(مقدم|intro|opening|شار[ةه]|outro|خاتم|ختام)/i, OUTRO_RE = /(outro|closing|ending|end credits|خاتم|ختام|نهاي)/i;
 var ADS_RE = /^(إعلان|اعلان|إعلانات|اعلانات|فاصل|فواصل|الفواصل|promo|promos|ad|ads)$/i;
+var LIVEADS_RE = /^(فواصل|فاصل|إعلانات|اعلانات|إعلان|اعلان)\s*(ال)?(بث|مباشر)$|^live\s*ads$/i;
 var UPNEXT_RE = /(بعد قليل|بعد قليلا|القادم|التالي|coming up|coming next|up next)/i;
 /* إذا نفس الحلقة موجودة بصيغتين (مثلاً Doug 30.mp4 و Doug 30.mpg) نعرض وحدة بس، ونفضّل MP4 لأنها تشتغل بمشغّل التطبيق */
 function dedupe(ids) {
@@ -2703,7 +2707,7 @@ var liveKind = {}, liveOf = {};
 /* البث: قبل كل حلقة فاصل إعلاني (من مجلد «إعلانات/فواصل» في القناة) ثم «بعد قليل» حق المسلسل، ثم الحلقة */
 function liveList(ch) {
   var base = liveBase(ch); if (!base.length) return base;
-  var ads = []; (function walk(x, d) { (x.ads || []).forEach(function (id) { if (nodes[id] && ads.indexOf(nodes[id]) < 0) ads.push(nodes[id]); }); if (d < 1) kids(x.id).forEach(function (k) { if (k.folder && bucketKind(k)) walk(k, d + 1); }); })(ch, 0);
+  var ads = []; (function walk(x, d) { (x.liveads || []).forEach(function (id) { if (nodes[id] && ads.indexOf(nodes[id]) < 0) ads.push(nodes[id]); }); if (d < 1) kids(x.id).forEach(function (k) { if (k.folder && bucketKind(k)) walk(k, d + 1); }); })(ch, 0);
   var out = [], ai = 0;
   base.forEach(function (v) {
     var nx = introsFor(v, 'upnext');
@@ -3329,7 +3333,7 @@ function renew() {
   if (!canRenew()) return false;
   sset('mk_silent', '1'); Intro.stop && Intro.stop(); location.replace(authUrl(true)); return true;
 }
-var APP_V = '1796873083';
+var APP_V = '1796873336';
 function checkUpdate() {
   if (APP_V === 'dev' || !onSite() || !navigator.onLine || !$('player').hidden) return;
   fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
