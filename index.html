@@ -837,6 +837,8 @@ function loadKids(id, force) {
         if (f.mimeType.indexOf('image/') === 0) { imgs.push({ id: f.id, name: f.name, thumb: f.thumbnailLink || '' }); return; }
         if (f.mimeType.indexOf('audio/') === 0) { auds.push({ id: f.id, name: f.name }); return; }
         if (f.mimeType === 'application/pdf') { pdfs.push({ id: f.id, name: f.name, thumb: f.thumbnailLink || '' }); return; }
+        /* مجلد «حلقات محذوفة» (أو محذوف / مخفي / deleted / hidden): التطبيق يتجاهله بالكامل، والملفات تبقى في درايف */
+        if (f.mimeType === FOLDER_MIME && DELETED_RE.test(f.name.trim())) return;
         var nn = node(f.id, f.name, f.mimeType === FOLDER_MIME, id, f.videoMediaMetadata ? Number(f.videoMediaMetadata.durationMillis) : 0);
         if (f.thumbnailLink && f.mimeType !== FOLDER_MIME) nn.thumb = f.thumbnailLink;
         nn.created = Date.parse(f.createdTime) || 0;
@@ -845,6 +847,8 @@ function loadKids(id, force) {
       return d.nextPageToken ? page(d.nextPageToken) : ids;
     });
   }
+/* الاسم لازم يكون بالضبط واحد من هذي عشان ما نخفي مسلسل اسمه مثلاً «الكنز المخفي» */
+var DELETED_RE = /^(ال)?(حلقات\s*)?(ال)?(محذوف[ةه]?|مخفي[ةه]?)$|^(deleted|hidden|removed|trash)(\s*episodes)?$/i;
   /* مجلد اسمه «صور» داخل المسلسل: صوره تنضم لصور المسلسل وما يطلع كموسم */
   var PICS = /(صور|لقط|غلاف|اغلف|أغلف|image|picture|pics|photo|thumb|screen|shot|cover|poster|artwork|^art$)/i;
   nd.loading = page().then(function (a) {
@@ -3303,7 +3307,7 @@ function renew() {
   if (!canRenew()) return false;
   sset('mk_silent', '1'); Intro.stop && Intro.stop(); location.replace(authUrl(true)); return true;
 }
-var APP_V = '1796525800';
+var APP_V = '1796872143';
 function checkUpdate() {
   if (APP_V === 'dev' || !onSite() || !navigator.onLine || !$('player').hidden) return;
   fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
