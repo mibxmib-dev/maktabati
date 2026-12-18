@@ -2142,6 +2142,13 @@ function renderSettings(box) {
     bs.appendChild(el('p', 'setnote', 'تقدر توقّف وتكمّل وتقدّم 10 ثواني وتروح للحلقة الجاية من شاشة القفل. لما ترجع للتطبيق، الفيديو يكمل من نفس المكان.'));
     box.appendChild(bs);
   }
+  /* السيرفر الوسيط */
+  var psec = el('section', 'setsec'); psec.appendChild(el('h3', '', 'التشغيل في Car TV والمتصفحات المحدودة'));
+  var pin = document.createElement('input'); pin.type = 'url'; pin.className = 'search'; pin.style.width = '100%'; pin.placeholder = 'https://home-movie-stream.xxxx.workers.dev'; pin.value = lget('mk_proxy') || ''; pin.setAttribute('aria-label', 'رابط السيرفر الوسيط');
+  pin.onchange = function () { var v = pin.value.trim(); lset('mk_proxy', v || null); toast(v ? (proxyUrl() ? 'تم حفظ السيرفر الوسيط' : 'الرابط لازم يبدأ بـ https://') : 'تم إلغاء السيرفر الوسيط'); };
+  psec.appendChild(pin);
+  psec.appendChild(el('p', 'setnote', swReady() ? 'هذا المتصفح يشغّل الحلقات بالطريقة العادية، والسيرفر يُستخدم بس في المتصفحات اللي ما تقدر.' : (proxyUrl() ? 'هذا المتصفح ما يدعم الطريقة العادية، فالحلقات تشتغل عن طريق السيرفر الوسيط.' : 'هذا المتصفح ما يدعم الطريقة العادية. حط رابط السيرفر الوسيط عشان تشتغل الحلقات هنا.')));
+  box.appendChild(psec);
   /* المقدمة والخاتمة */
   var isec = el('section', 'setsec');
   box.appendChild(el('p', 'setnote', 'نسخة التطبيق: ' + new Date(Number(APP_V) * 1000).toLocaleString('ar-SA-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' })));
@@ -2257,7 +2264,14 @@ $('btnHome').onclick = goHome;
 /* ===== المشغّل ===== */
 var curVideo = null, nextTimer = 0;
 function swReady() { return !!(navigator.serviceWorker && navigator.serviceWorker.controller); }
-function canStream() { return !!(token && swReady()); }
+/* السيرفر الوسيط (Cloudflare Worker): للمتصفحات اللي ما تشغّل Service Worker، مثل Car TV في الآيفون */
+function proxyUrl() { var p = (lget('mk_proxy') || '').trim().replace(/\/+$/, ''); return /^https:\/\/[^\s]+$/.test(p) ? p : ''; }
+function canStream() { return !!(token && (swReady() || proxyUrl())); }
+function streamSrc(id) {
+  var t = encodeURIComponent(token || '');
+  if (!swReady() && proxyUrl()) return proxyUrl() + '/' + encodeURIComponent(id) + '?t=' + t;
+  return 'stream/' + encodeURIComponent(id) + '?t=' + t;
+}
 function driveFrame(v, st, note) {
   st.textContent = ''; curVideo = null;
   var f = document.createElement('iframe');
@@ -2437,7 +2451,7 @@ function addDub(st, vd, v) {
   function choose(o, quiet) {
     stopDub(); vd.muted = false;
     if (o.id) {
-      var au = new Audio(); au.preload = 'auto'; au.src = 'stream/' + encodeURIComponent(o.id) + '?t=' + encodeURIComponent(token || '');
+      var au = new Audio(); au.preload = 'auto'; au.src = streamSrc(o.id);
       curDub = au; vd.muted = true;
       /* المزامنة: فرق كبير (بعد تقديم أو تقطيع) = نقفز مرة وحدة؛ فرق صغير = نسرّع أو نبطّئ الصوت شوي لين يلحق، بدون قفزات تسبب تقطيع وتكرار */
       var hardSync = function () { if (curDub !== au) return; if (Math.abs(au.currentTime - vd.currentTime) > 0.25) au.currentTime = vd.currentTime; au.playbackRate = vd.playbackRate || 1; };
@@ -2638,7 +2652,7 @@ var RD = (function () {
     tick = setInterval(function () { f.style.width = Math.min(100, (Date.now() - t0) / ms * 100) + '%'; }, 100);
     tmr = setTimeout(function () { if (!me.open || !auto) return; if (p < pages.length - 1) go(1); else nextBook(); }, ms);
   }
-  function src(pg) { return (demo || !token) ? (pg.thumb || '') : pg.thumb ? pg.thumb.replace(/=s\d+$/, '=s2000') : 'stream/' + encodeURIComponent(pg.id) + '?t=' + encodeURIComponent(token); }
+  function src(pg) { return (demo || !token) ? (pg.thumb || '') : pg.thumb ? pg.thumb.replace(/=s\d+$/, '=s2000') : streamSrc(pg.id); }
   function show() {
     endBox.hidden = true; var n = pages.length;
     cnt.textContent = (p + 1) + ' / ' + (n || '…');
@@ -2650,7 +2664,7 @@ var RD = (function () {
       }).catch(function () {});
     } else {
       cv.hidden = true; im.hidden = false; var pg = pages[p], tried = false;
-      im.onerror = function () { if (tried || demo || !token) return; tried = true; im.src = 'stream/' + encodeURIComponent(pg.id) + '?t=' + encodeURIComponent(token); };
+      im.onerror = function () { if (tried || demo || !token) return; tried = true; im.src = streamSrc(pg.id); };
       im.src = src(pg);
       [1, 2].forEach(function (d) { if (pages[p + d]) { var pre = new Image(); pre.referrerPolicy = 'no-referrer'; pre.src = src(pages[p + d]); } });
     }
@@ -2681,7 +2695,7 @@ var RD = (function () {
   }
   function loadPdf(n) {
     function go_() {
-      var u = 'stream/' + encodeURIComponent(n.id) + '?t=' + encodeURIComponent(token || '');
+      var u = streamSrc(n.id);
       /* العامل من موقع ثاني: نغلّفه بملف محلي عشان المتصفح يقبله */
       try { if (!loadPdf.w) loadPdf.w = URL.createObjectURL(new Blob(["importScripts('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js')"], { type: 'text/javascript' })); window.pdfjsLib.GlobalWorkerOptions.workerSrc = loadPdf.w; } catch (e) {}
       cnt.textContent = 'جارٍ التحميل…';
@@ -2899,7 +2913,7 @@ function playOpening(ch) {
   var list = (ch.opening || []).filter(function (o) { return !offline && (demo || canStream()); }); if (!list.length) return;
   stopOpening(); var o = adPick(list);
   if (o.audio) {
-    var a = new Audio(); a.src = 'stream/' + encodeURIComponent(o.id) + '?t=' + encodeURIComponent(token || '');
+    var a = new Audio(); a.src = streamSrc(o.id);
     var pill = el('div', 'oppill'); pill.setAttribute('role', 'status');
     pill.appendChild(el('span', '', '♪ افتتاحية ' + ch.name));
     var sk = el('button', 'btn small', 'تخطي'); sk.type = 'button'; sk.onclick = stopOpening; pill.appendChild(sk);
@@ -2976,7 +2990,7 @@ function playAd(a, holder, label, done, opt) {
   endAd();
   var ov = el('div', 'adov'), vd = document.createElement('video'), fin = false;
   vd.playsInline = true; vd.preload = 'auto'; vd.setAttribute('disablepictureinpicture', '');
-  vd.src = demo ? 'assets/demo.mp4' : 'stream/' + encodeURIComponent(a.id) + '?t=' + encodeURIComponent(token || '');
+  vd.src = demo ? 'assets/demo.mp4' : streamSrc(a.id);
   var tag = el('div', 'adtag', label), skip = el('button', 'btn small adskip', opt.skipText || 'تخطي ›'); skip.type = 'button'; skip.hidden = true;
   var snd = el('button', 'btn small adsnd', '🔇 شغّل الصوت'); snd.type = 'button'; snd.hidden = true;
   function finish() { if (fin) return; fin = true; curAd = null; clearTimeout(st5); try { vd.pause(); vd.removeAttribute('src'); vd.load(); } catch (e) {} ov.remove(); if (done) done(); }
@@ -3048,7 +3062,7 @@ function startVideo(v, st) {
   var vd = document.createElement('video'); vd.controls = true; vd.playsInline = true; vd.preload = 'metadata';
   /* نشيل زر ملء الشاشة الأصلي وخيار النافذة العائمة، ونحط زر التدوير حقنا */
   if (!IS_TV) { vd.setAttribute('controlsList', 'nofullscreen nodownload'); vd.disablePictureInPicture = true; }
-  vd.src = demo ? 'assets/demo.mp4' : 'stream/' + encodeURIComponent(v.id) + '?t=' + encodeURIComponent(token || '');
+  vd.src = demo ? 'assets/demo.mp4' : streamSrc(v.id);
   st.appendChild(vd); curVideo = { v: v, el: vd }; if (!IS_TV) addRotate(st);
   if (v.alts && v.alts.length && !demo) addDub(st, vd, v);
   BG.attach(vd, v);
@@ -3385,7 +3399,7 @@ function renew() {
   if (!canRenew()) return false;
   sset('mk_silent', '1'); Intro.stop && Intro.stop(); location.replace(authUrl(true)); return true;
 }
-var APP_V = '1797600153';
+var APP_V = '1797600530';
 function checkUpdate() {
   if (APP_V === 'dev' || !onSite() || !navigator.onLine || !$('player').hidden) return;
   fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
