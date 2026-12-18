@@ -398,7 +398,7 @@ button.pseries[hidden]{display:none}
 .opctl{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:-4px 0 14px}
 .oppill{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:12px;background:var(--raised);border:1px solid var(--line);border-radius:999px;padding:6px 6px 6px 16px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .livepill{position:absolute;top:12px;left:12px;z-index:7;border:0;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;font-weight:700;background:#e5484d;color:#fff}
-.livepill.chs{left:auto;right:12px;background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.35);cursor:pointer}
+.livepill.chs{top:54px;left:12px;background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.35);cursor:pointer}
 .livebtn{display:inline-flex;align-items:center;gap:2px;color:#fff;background:#e5484d;border-color:#e5484d}
 .livebtn .livedot{background:#fff;width:8px;height:8px;margin-inline-end:6px}
 .lsheet{position:fixed;inset:0;z-index:80}.lsheet[hidden]{display:none}
@@ -2785,6 +2785,9 @@ function playLive(ch) {
 function liveEdge(lv) { return (Date.now() - lv.start) / 1000; }
 function liveGuard(st, vd, v, lv) {
   var pill = el('button', 'livepill'); pill.type = 'button'; st.appendChild(pill);
+  /* أول ما يبدأ التشغيل (لو المتصفح ما شغّل تلقائي)، نقفز للحظة البث الحالية */
+  var jumped = false;
+  vd.addEventListener('playing', function () { if (jumped || !lv.now) return; jumped = true; var e = liveEdge(lv); if (e - vd.currentTime > 15) { try { vd.currentTime = Math.max(0, e); } catch (x) {} } });
   var chb = el('button', 'livepill chs', '📺 القنوات'); chb.type = 'button'; chb.onclick = function (e) { e.stopPropagation(); LS.show(); }; st.appendChild(chb);
   function clamp() { var e = liveEdge(lv); if (vd.currentTime > e + 1.5) { try { vd.currentTime = Math.max(0, e); } catch (x) {} } }
   vd.addEventListener('seeking', clamp); vd.addEventListener('timeupdate', clamp);
@@ -3399,7 +3402,7 @@ function renew() {
   if (!canRenew()) return false;
   sset('mk_silent', '1'); Intro.stop && Intro.stop(); location.replace(authUrl(true)); return true;
 }
-var APP_V = '1797600530';
+var APP_V = '1797603850';
 function checkUpdate() {
   if (APP_V === 'dev' || !onSite() || !navigator.onLine || !$('player').hidden) return;
   fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
