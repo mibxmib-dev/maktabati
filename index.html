@@ -398,6 +398,18 @@ button.pseries[hidden]{display:none}
 .opctl{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:-4px 0 14px}
 .oppill{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:12px;background:var(--raised);border:1px solid var(--line);border-radius:999px;padding:6px 6px 6px 16px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .livepill{position:absolute;top:12px;left:12px;z-index:7;border:0;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;font-weight:700;background:#e5484d;color:#fff}
+.livepill.chs{left:auto;right:12px;background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.35);cursor:pointer}
+.livebtn{display:inline-flex;align-items:center;gap:2px;color:#fff;background:#e5484d;border-color:#e5484d}
+.livebtn .livedot{background:#fff;width:8px;height:8px;margin-inline-end:6px}
+.lsheet{position:fixed;inset:0;z-index:80}.lsheet[hidden]{display:none}
+.lsbg{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.lspanel{position:absolute;top:0;bottom:0;right:0;width:min(420px,92vw);background:var(--surface);color:var(--text);display:flex;flex-direction:column;box-shadow:-10px 0 30px rgba(0,0,0,.5)}
+.lshd{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line)}.lshd h2{margin:0;font-size:18px;display:flex;align-items:center}
+.lslist{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+.lsitem{display:flex;gap:12px;align-items:center;text-align:start;background:var(--raised);border:2px solid transparent;border-radius:12px;padding:8px;color:var(--text);font:inherit;cursor:pointer}
+.lsitem:focus-visible,.lsitem:hover{border-color:var(--accent,#f2c26b)}.lsitem.on{border-color:#e5484d}
+.lsthumb{position:relative;flex:0 0 120px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#000}.lsthumb img{width:100%;height:100%;object-fit:cover}
+.lstx{display:flex;flex-direction:column;gap:3px;min-width:0}.lstx b{font-size:15px}.lstx span{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .livepill.behind{background:rgba(0,0,0,.7);color:#fff;cursor:pointer;border:1px solid #e5484d}
 .livepill:disabled{cursor:default}
 .skipintro{position:absolute;bottom:64px;right:16px;z-index:7;background:rgba(255,255,255,.92);color:#111;font-weight:700}
@@ -409,7 +421,7 @@ button.pseries[hidden]{display:none}
 .skiprow>b{min-width:3em;font-variant-numeric:tabular-nums}
 .chtabs{display:flex;gap:4px;padding:4px;background:var(--raised);border-radius:14px;margin:0 0 16px;width:max-content;max-width:100%}
 .chtab{border:0;background:none;color:var(--muted);font:inherit;font-size:15px;font-weight:700;padding:9px 18px;border-radius:10px;cursor:pointer;display:flex;align-items:center}
-.chtab.on{background:var(--bg);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.chtab.on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .chtab .livedot{width:8px;height:8px}
 .reader{position:fixed;inset:0;z-index:60;background:#000;color:#fff;user-select:none;-webkit-user-select:none}
 .reader[hidden]{display:none}
@@ -624,6 +636,7 @@ body.reading{overflow:hidden}
         <button type="button" role="radio" data-wx="off">بدون</button>
       </div>
     </div>
+    <button class="btn small livebtn" id="btnLive" type="button" aria-label="قنوات البث المباشر" hidden><span class="livedot"></span>مباشر</button>
     <button class="iconbtn" id="btnSettings" type="button" aria-label="الإعدادات"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
     <button class="btn small" id="btnRefresh" type="button">تحديث</button>
     <button class="btn small" id="btnSignout" type="button">تسجيل الخروج</button>
@@ -2031,6 +2044,7 @@ function renderFolder(box) {
   if (videos.length) { box.appendChild(el('h3', '', 'للمشاهدة (' + videos.length + ')')); box.appendChild(dlAllBar(videos, '')); var l = el('div', 'list'); videos.forEach(function (v) { l.appendChild(epRow(v)); }); box.appendChild(l); }
 }
 function render() {
+  try { $('btnLive').hidden = offline || !liveChannels().length; } catch (e) {}
   /* بعد تجديد الدخول وأنت تشاهد: نرجع لنفس الحلقة من نفس المكان */
   var rv = !demo && token && sget('mk_resumev');
   if (rv && nodes[rv] && !nodes[rv].folder) { sset('mk_resumev', null); setTimeout(function () { playEpisode(nodes[rv]); }, 0); }
@@ -2060,6 +2074,7 @@ function render() {
 var lastRKey = '';
 function openSettings() { if (view === 'settings') return; navPush(); view = 'settings'; query = ''; $('q').value = ''; render(); window.scrollTo(0, 0); }
 $('btnSettings').onclick = openSettings;
+$('btnLive').onclick = function () { LS.show(); };
 function renderSettings(box) {
   var hd = el('div', 'sethead'), back = el('button', 'iconbtn'); back.type = 'button'; back.setAttribute('aria-label', 'رجوع'); back.appendChild(icon('M9 6l6 6-6 6', 22));
   back.onclick = closeSettings;
@@ -2756,6 +2771,7 @@ function playLive(ch) {
 function liveEdge(lv) { return (Date.now() - lv.start) / 1000; }
 function liveGuard(st, vd, v, lv) {
   var pill = el('button', 'livepill'); pill.type = 'button'; st.appendChild(pill);
+  var chb = el('button', 'livepill chs', '📺 القنوات'); chb.type = 'button'; chb.onclick = function (e) { e.stopPropagation(); LS.show(); }; st.appendChild(chb);
   function clamp() { var e = liveEdge(lv); if (vd.currentTime > e + 1.5) { try { vd.currentTime = Math.max(0, e); } catch (x) {} } }
   vd.addEventListener('seeking', clamp); vd.addEventListener('timeupdate', clamp);
   vd.addEventListener('ratechange', function () { if (vd.playbackRate > 1) vd.playbackRate = 1; });
@@ -2777,6 +2793,42 @@ function liveNext(lv, vd) {
     queue = [nv]; play(0);
   } else playLive(lv.ch);
 }
+/* كل القنوات اللي لها بث (التلفزيونية واليوتيوب) */
+function liveChannels() {
+  var cos = kids(rootKey).filter(function (c) { return c.folder && c.kids && !bucketKind(c) && !isTitle(c) && !YT_RE.test(norm(c.name)) && !READ_RE.test(norm(c.name)) && !isHidden(c.id); });
+  kids(rootKey).filter(function (c) { return c.folder && YT_RE.test(norm(c.name)); }).forEach(function (yt) { kids(yt.id).forEach(function (c) { if (c.folder && c.kids && !isHidden(c.id)) cos.push(c); }); });
+  return cos.map(function (c) { return { c: c, p: livePos(c, Date.now()) }; }).filter(function (x) { return x.p; });
+}
+/* زر «مباشر» فوق: قائمة كل قنوات البث وتنتقل بينها بضغطة (حتى وأنت تشاهد) */
+var LS = (function () {
+  var me = { open: false }, box, list;
+  function build() {
+    box = el('div', 'lsheet'); box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'قنوات البث');
+    var bg = el('div', 'lsbg'); bg.onclick = function () { me.close(); };
+    var pn = el('div', 'lspanel'), hd = el('div', 'lshd'), t = el('h2', ''); t.appendChild(el('span', 'livedot')); t.appendChild(document.createTextNode('قنوات البث'));
+    var x = el('button', 'iconbtn'); x.type = 'button'; x.setAttribute('aria-label', 'إغلاق'); x.appendChild(icon('M6 6l12 12M18 6L6 18', 22)); x.onclick = function () { me.close(); };
+    hd.appendChild(t); hd.appendChild(x); list = el('div', 'lslist'); pn.appendChild(hd); pn.appendChild(list);
+    box.appendChild(bg); box.appendChild(pn); document.body.appendChild(box);
+    document.addEventListener('keydown', function (e) { if (me.open && (e.key === 'Escape' || e.key === 'GoBack' || e.key === 'Backspace')) { e.preventDefault(); e.stopPropagation(); me.close(); } }, true);
+  }
+  me.show = function () {
+    if (!box) build(); list.textContent = '';
+    var items = liveChannels(), cur = liveCur && !$('player').hidden ? liveCur.ch : null, first = null;
+    if (!items.length) list.appendChild(el('div', 'state', 'ما فيه قنوات بث للحين.'));
+    items.forEach(function (x) {
+      var b = el('button', 'lsitem' + (cur && cur.id === x.c.id ? ' on' : '')); b.type = 'button';
+      var th = el('span', 'lsthumb'), pic = poster(x.p.v) || poster(titleOf(x.p.v)); if (pic) th.appendChild(img(pic));
+      var pr = el('span', 'liveprog'), f = el('span'); f.style.width = Math.min(100, x.p.at / epLen(x.p.v) * 100) + '%'; pr.appendChild(f); th.appendChild(pr);
+      var tx = el('span', 'lstx'); tx.appendChild(el('b', '', x.c.name + (cur && cur.id === x.c.id ? '  · تشاهدها الحين' : ''))); tx.appendChild(el('span', '', liveLabel(x.p.v)));
+      b.appendChild(th); b.appendChild(tx);
+      b.onclick = function () { me.close(); playLive(x.c); };
+      list.appendChild(b); if (!first || (cur && cur.id === x.c.id)) first = b;
+    });
+    box.hidden = false; me.open = true; if (first) setTimeout(function () { try { first.focus(); first.scrollIntoView({ block: 'nearest' }); } catch (e) {} }, 30);
+  };
+  me.close = function () { if (box) box.hidden = true; me.open = false; };
+  return me;
+})();
 function liveRow(box) {
   var cos = kids(rootKey).filter(function (c) { return c.folder && c.kids && !bucketKind(c) && !isTitle(c) && !YT_RE.test(norm(c.name)) && !READ_RE.test(norm(c.name)) && !isHidden(c.id); });
   kids(rootKey).filter(function (c) { return c.folder && YT_RE.test(norm(c.name)); }).forEach(function (yt) { kids(yt.id).forEach(function (c) { if (c.folder && c.kids && !isHidden(c.id)) cos.push(c); }); });
@@ -3333,7 +3385,7 @@ function renew() {
   if (!canRenew()) return false;
   sset('mk_silent', '1'); Intro.stop && Intro.stop(); location.replace(authUrl(true)); return true;
 }
-var APP_V = '1796873336';
+var APP_V = '1797600153';
 function checkUpdate() {
   if (APP_V === 'dev' || !onSite() || !navigator.onLine || !$('player').hidden) return;
   fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
