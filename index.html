@@ -776,7 +776,9 @@ function pruneLib() {
     var id = st.pop(); if (keep[id] || !nodes[id]) continue; keep[id] = 1; var n = nodes[id];
     (n.kids || []).forEach(function (k) { st.push(k); });
     /* المقدمات والخواتم والإعلانات مو ضمن الحلقات، بس لازم نحتفظ فيها (كانت تنمسح بعد كل تحديث) */
-    ['intros', 'outros', 'ads'].forEach(function (p) { (n[p] || []).forEach(function (k) { keep[k] = 1; }); });
+    /* وكذلك «بعد قليل» وفواصل البث والافتتاحية (كانت تنمسح بعد التحديث بالخلفية فيختفي الفاصل) */
+    ['intros', 'outros', 'ads', 'upnext', 'liveads'].forEach(function (p) { (n[p] || []).forEach(function (k) { keep[k] = 1; }); });
+    (n.opening || []).forEach(function (o) { if (o && o.id) keep[o.id] = 1; });
   }
   Object.keys(nodes).forEach(function (k) { if (!keep[k]) delete nodes[k]; });
 }
@@ -3422,7 +3424,7 @@ function renew() {
   if (!canRenew()) return false;
   sset('mk_silent', '1'); Intro.stop && Intro.stop(); location.replace(authUrl(true)); return true;
 }
-var APP_V = '1797690053';
+var APP_V = '1797698617';
 function checkUpdate() {
   if (APP_V === 'dev' || !onSite() || !navigator.onLine || !$('player').hidden) return;
   fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
