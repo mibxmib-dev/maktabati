@@ -398,7 +398,7 @@ button.pseries[hidden]{display:none}
 .opctl{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:-4px 0 14px}
 .oppill{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:12px;background:var(--raised);border:1px solid var(--line);border-radius:999px;padding:6px 6px 6px 16px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .livepill{position:absolute;top:12px;left:12px;z-index:7;border:0;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;font-weight:700;background:#e5484d;color:#fff}
-.lsnx{display:block;font-size:11px;font-weight:600;color:var(--accent);opacity:.9;margin-top:2px}
+.lsnx{display:block;cursor:pointer;font-size:11px;font-weight:600;color:var(--accent);opacity:.9;margin-top:2px}
 .livepill.chs{top:54px;left:12px;background:rgba(0,0,0,.65);border:1px solid rgba(255,255,255,.35);cursor:pointer}
 .livebtn{display:inline-flex;align-items:center;gap:2px;color:#fff;background:#e5484d;border-color:#e5484d}
 .livebtn .livedot{background:#fff;width:8px;height:8px;margin-inline-end:6px}
@@ -2755,10 +2755,12 @@ function liveBase(ch) {
     kids(ch.id).filter(function (k) { return k.folder && !isHidden(k.id); }).forEach(function (sx) { var vs = videosUnder(sx); if (vs.length) yl.push(vs); });
     var yo = [], j = 0, mr = true; while (mr) { mr = false; yl.forEach(function (l) { if (j < l.length) { yo.push(l[j]); mr = true; } }); j++; } return yo;
   }
-  /* المسلسلات بالتناوب: حلقة من كل مسلسل بالدور، والأفلام بينها */
+  /* المسلسلات بالتناوب: حلقة من كل مسلسل بالدور، والأفلام بينها.
+     المسلسل اللي حلقاته أقل يعيد حلقاته من الأول لين يخلص أطول مسلسل، عشان ما يختفي من الجدول */
   var ts = titlesUnder(ch).filter(function (t) { return !isHidden(t.id); }).sort(function (a, b) { return norm(a.name) < norm(b.name) ? -1 : 1; });
-  var lists = ts.map(function (t) { return t.folder ? allEpisodes(t) : [t]; }).filter(function (l) { return l.length; }), out = [], i = 0, more = true;
-  while (more) { more = false; lists.forEach(function (l) { if (i < l.length) { out.push(l[i]); more = true; } }); i++; }
+  var lists = ts.map(function (t) { return t.folder ? allEpisodes(t) : [t]; }).filter(function (l) { return l.length; }), out = [];
+  var mx = lists.reduce(function (m, l) { return Math.max(m, l.length); }, 0);
+  for (var i = 0; i < mx; i++) lists.forEach(function (l) { out.push(l[i % l.length]); });
   return out;
 }
 function epLen(v) { return (v.dur > 0 ? v.dur : liveKind[v.id] ? 30e3 : 22 * 60e3) / 1000; }
@@ -2772,7 +2774,7 @@ function riyadhTime(ms) { return new Date(ms).toLocaleTimeString('ar-SA-u-nu-lat
 function liveToday(ch) {
   var now = Date.now(), mid = Math.floor((now + 3 * 3600e3) / DAY) * DAY - 3 * 3600e3, p = livePos(ch, mid); if (!p) return [];
   var out = [], t = p.start, k = p.i;
-  while (t < mid + DAY && out.length < 300) { var v = p.list[k]; out.push({ v: v, start: t, end: t + epLen(v) * 1000 }); t += epLen(v) * 1000; k = (k + 1) % p.list.length; }
+  while (t < mid + DAY && out.length < 300) { var v = p.list[k]; out.push({ v: v, start: t, end: t + epLen(v) * 1000, k: k, list: p.list }); t += epLen(v) * 1000; k = (k + 1) % p.list.length; }
   return out;
 }
 function liveLabel(v) {
@@ -2781,6 +2783,14 @@ function liveLabel(v) {
 function playLive(ch) {
   var p = livePos(ch, Date.now()); if (!p) { toast('ما فيه حلقات في القناة للبث'); return; }
   liveCur = { ch: ch, v: p.v, at: p.at, start: p.start, i: p.i, list: p.list, now: true }; queue = [p.v]; play(0);
+}
+/* تجربة «بعد قليل»: يشغّل آخر 4 دقائق قبل الفاصل، بعدين الفاصل، بعدين الحلقة (بدون ما تنتظر وقتها) */
+function livePreview(ch, list, kb) {
+  var t = 0, j = kb, n = 0;
+  while (t < 240 && n++ < list.length) { j = (j - 1 + list.length) % list.length; t += epLen(list[j]); }
+  var v = list[j];
+  liveCur = { ch: ch, v: v, at: Math.max(0, t - 240), start: Date.now() - (epLen(v) + 600) * 1000, i: j, list: list, now: false };
+  queue = [v]; play(0); toast('تجربة: آخر 4 دقائق قبل «بعد قليل»');
 }
 /* حافة البث: أبعد ثانية مسموحة الحين في الحلقة (ما أحد يقدّم أبعد من اللي يُعرض) */
 function liveEdge(lv) { return (Date.now() - lv.start) / 1000; }
@@ -2877,12 +2887,13 @@ function liveBlock(box, ch) {
   var hd = el('div', 'lshead', 'جدول اليوم · بتوقيت مكة'); sec.appendChild(hd);
   var ul = el('div', 'livesched'); sec.appendChild(ul); box.appendChild(sec);
   var lastV = null, rows = [];
-  var preNext = false;
+  var preNext = null;
   liveToday(ch).forEach(function (e) {
     /* الفواصل و«بعد قليل» ما تطلع كسطر في الجدول، بس الحلقة اللي قبلها «بعد قليل» تنعلّم */
-    if (liveKind[e.v.id]) { if (liveKind[e.v.id] === 'next') preNext = true; return; }
+    if (liveKind[e.v.id]) { if (liveKind[e.v.id] === 'next') preNext = e; return; }
     var r = el('button', 'lsrow'); r.type = 'button'; r._e = e;
-    var tt = el('span', 'lstitle', liveLabel(e.v)); if (preNext) tt.appendChild(el('small', 'lsnx', '⏱ قبلها «بعد قليل»')); preNext = false;
+    var tt = el('span', 'lstitle', liveLabel(e.v)), nxE = preNext; preNext = false;
+    if (nxE) { var tag = el('small', 'lsnx', '⏱ قبلها «بعد قليل» · ▶ جرّبها'); tag.onclick = function (ev) { ev.stopPropagation(); livePreview(ch, nxE.list, nxE.k); }; tt.appendChild(tag); }
     r.appendChild(el('b', '', riyadhTime(e.start))); r.appendChild(tt); r.appendChild(el('span', 'lsdur', Math.round(epLen(e.v) / 60) + ' د'));
     r.onclick = function () { if (r.classList.contains('now')) playLive(ch); else toast('تُعرض الساعة ' + riyadhTime(e.start)); };
     ul.appendChild(r); rows.push(r);
@@ -3406,7 +3417,7 @@ function renew() {
   if (!canRenew()) return false;
   sset('mk_silent', '1'); Intro.stop && Intro.stop(); location.replace(authUrl(true)); return true;
 }
-var APP_V = '1797687554';
+var APP_V = '1797688857';
 function checkUpdate() {
   if (APP_V === 'dev' || !onSite() || !navigator.onLine || !$('player').hidden) return;
   fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
