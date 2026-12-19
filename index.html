@@ -2799,6 +2799,32 @@ function livePreview(ch, list, kb) {
   lset('mk_lshift_' + ch.id, String(Math.round(sh)));
   lastRKey = ''; render(); playLive(ch); toast('رتّبت الجدول: «بعد قليل» بعد دقيقتين');
 }
+/* «شغّلها الحين»: تختار وش يتعرض قبل «بعد قليل» */
+function livePickBefore(ch, list, kb) {
+  var n = list.length, j = (kb - 1 + n) % n; while (liveKind[list[j].id] && j !== kb) j = (j - 1 + n) % n;
+  var prevT = titleOf(list[j]), nextT = titleOf(list[(kb + 1) % n]);
+  var bg = el('div', 'sheetbg'), sh = el('div', 'sheet'); sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true');
+  var hd = el('div', 'sheethd'); hd.appendChild(el('h3', '', 'وش يتعرض قبل «بعد قليل»؟'));
+  var x = el('button', 'iconbtn'); x.type = 'button'; x.setAttribute('aria-label', 'إغلاق'); x.appendChild(icon('M6 6l12 12M18 6L6 18', 22)); hd.appendChild(x); sh.appendChild(hd);
+  var body = el('div', 'sheetbody'); sh.appendChild(body);
+  body.appendChild(el('p', 'setnote', 'يشتغل آخر دقيقتين منه، بعدين «بعد قليل»، بعدين ' + (nextT ? nextT.name : 'الحلقة') + '.'));
+  function close() { bg.remove(); }
+  function row(label, sub, fn) { var b = el('button', 'lrow'); b.type = 'button'; var tx = el('span', 'lstx'); tx.appendChild(el('b', '', label)); if (sub) tx.appendChild(el('span', '', sub)); b.appendChild(tx); b.onclick = function () { close(); fn(); }; body.appendChild(b); }
+  row((prevT ? prevT.name : 'الحلقة اللي قبلها'), 'حسب الجدول (يرتّب البث المباشر)', function () { livePreview(ch, list, kb); });
+  titlesUnder(ch).filter(function (t) { return !isHidden(t.id) && t !== prevT && t !== nextT; })
+    .sort(function (a, b) { return norm(a.name) < norm(b.name) ? -1 : 1; })
+    .forEach(function (t) { row(t.name, 'للتجربة بس، والجدول ما يتغيّر', function () { liveChain(ch, t, list, kb); }); });
+  x.onclick = close; bg.onclick = function (e) { if (e.target === bg) close(); };
+  bg.appendChild(sh); document.body.appendChild(bg);
+}
+function liveChain(ch, t, list, kb) {
+  var n = list.length, X = null;
+  for (var s = 1; s <= n && !X; s++) { var c = list[(kb + s) % n]; if (titleOf(c) === t) X = c; }
+  if (!X) X = t.folder ? allEpisodes(t)[0] : t; if (!X) return;
+  var at = Math.max(0, epLen(X) - 120);
+  liveCur = { ch: ch, v: X, at: at, start: Date.now() - at * 1000, i: 0, list: [X, list[kb], list[(kb + 1) % n]], now: false, chain: true };
+  queue = [X]; play(0); toast('تجربة: آخر دقيقتين من ' + t.name);
+}
 /* حافة البث: أبعد ثانية مسموحة الحين في الحلقة (ما أحد يقدّم أبعد من اللي يُعرض) */
 function liveEdge(lv) { return (Date.now() - lv.start) / 1000; }
 function liveGuard(st, vd, v, lv) {
@@ -2821,6 +2847,12 @@ function liveGuard(st, vd, v, lv) {
 }
 /* بعد ما تخلص الحلقة: إذا كنت متأخر تكمل اللي بعدها من بدايتها (تتابع اللي فاتك)، وإلا ترجع للمباشر */
 function liveNext(lv, vd) {
+  /* تجربة «بعد قليل» بمسلسل تختاره: نكمل التسلسل (المسلسل ← بعد قليل ← الحلقة) وبعدين نرجع للبث */
+  if (lv.chain) {
+    if (lv.i + 1 < lv.list.length) { var cv = lv.list[lv.i + 1]; liveCur = { ch: lv.ch, v: cv, at: 0, start: Date.now(), i: lv.i + 1, list: lv.list, now: false, chain: true }; queue = [cv]; play(0); }
+    else playLive(lv.ch);
+    return;
+  }
   var len = epLen(lv.v), behind = liveEdge(lv) - (vd && isFinite(vd.duration) ? vd.duration : len);
   if (behind > 30 && lv.list) {
     var k = (lv.i + 1) % lv.list.length, nv = lv.list[k];
@@ -2908,7 +2940,7 @@ function liveBlock(box, ch) {
     if (liveKind[e.v.id]) { if (liveKind[e.v.id] === 'next') preNext = e; return; }
     var r = el('button', 'lsrow'); r.type = 'button'; r._e = e;
     var tt = el('span', 'lstitle', liveLabel(e.v)), nxE = preNext; preNext = false;
-    if (nxE) { var tag = el('small', 'lsnx', '⏱ قبلها «بعد قليل» · ▶ شغّلها الحين'); tag.onclick = function (ev) { ev.stopPropagation(); livePreview(ch, nxE.list, nxE.k); }; tt.appendChild(tag); }
+    if (nxE) { var tag = el('small', 'lsnx', '⏱ قبلها «بعد قليل» · ▶ شغّلها الحين'); tag.onclick = function (ev) { ev.stopPropagation(); livePickBefore(ch, nxE.list, nxE.k); }; tt.appendChild(tag); }
     r.appendChild(el('b', '', riyadhTime(e.start))); r.appendChild(tt); r.appendChild(el('span', 'lsdur', Math.round(epLen(e.v) / 60) + ' د'));
     r.onclick = function () { if (r.classList.contains('now')) playLive(ch); else toast('تُعرض الساعة ' + riyadhTime(e.start)); };
     ul.appendChild(r); rows.push(r);
@@ -3432,7 +3464,7 @@ function renew() {
   if (!canRenew()) return false;
   sset('mk_silent', '1'); Intro.stop && Intro.stop(); location.replace(authUrl(true)); return true;
 }
-var APP_V = '1797699735';
+var APP_V = '1797700208';
 function checkUpdate() {
   if (APP_V === 'dev' || !onSite() || !navigator.onLine || !$('player').hidden) return;
   fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
