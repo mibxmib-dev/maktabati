@@ -2826,7 +2826,15 @@ function liveNext(lv, vd) {
     var k = (lv.i + 1) % lv.list.length, nv = lv.list[k];
     liveCur = { ch: lv.ch, v: nv, at: 0, start: lv.start + len * 1000, i: k, list: lv.list, now: false };
     queue = [nv]; play(0);
-  } else playLive(lv.ch);
+    return;
+  }
+  /* الملف خلص قبل وقته في الجدول (مدته الحقيقية أقصر، أو فاصل مدته ما انعرفت): نقدّم الجدول شوي وننتقل للي بعده بدل ما يعلّق */
+  var p = livePos(lv.ch, Date.now());
+  if (p && p.v === lv.v) {
+    var rem = Math.max(0, epLen(p.v) - p.at) + 0.5;
+    lset('mk_lshift_' + lv.ch.id, String(Math.round(liveShift(lv.ch) - rem * 1000)));
+  }
+  playLive(lv.ch);
 }
 /* كل القنوات اللي لها بث (التلفزيونية واليوتيوب) */
 function liveChannels() {
@@ -3424,7 +3432,7 @@ function renew() {
   if (!canRenew()) return false;
   sset('mk_silent', '1'); Intro.stop && Intro.stop(); location.replace(authUrl(true)); return true;
 }
-var APP_V = '1797698617';
+var APP_V = '1797699735';
 function checkUpdate() {
   if (APP_V === 'dev' || !onSite() || !navigator.onLine || !$('player').hidden) return;
   fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
