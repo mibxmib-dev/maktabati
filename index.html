@@ -898,7 +898,7 @@ var DELETED_RE = /^(ال)?(حلقات\s*)?(ال)?(محذوف[ةه]?|مخفي[ة�
       /* اسمه يشبه مجلد صور بس فيه فيديوهات (مثل مسلسل اسمه Undercover)؟ يرجع مجلد عادي */
       if ((k || []).some(function (x) { return nodes[x] && !nodes[x].folder; })) { a.push(pid); return; }
       imgs = imgs.concat(nodes[pid].images || []); }, function () {}); })
-      .concat(adDirs.map(function (aid) { return loadKids(aid, force).then(function (k) { k.forEach(function (x) { if (nodes[x] && !nodes[x].folder) ads.push(x); }); }, function () {}); }))
+      .concat(adDirs.map(function (aid) { return loadKids(aid, force).then(function (k) { var xn = nodes[aid] || {}; k.concat(xn.upnext || [], xn.intros || [], xn.outros || []).forEach(function (x) { if (nodes[x] && !nodes[x].folder && ads.indexOf(x) < 0) ads.push(x); }); }, function () {}); }))
       .concat(inDirs.map(function (iid) { return loadKids(iid, force).then(function (k) {
         var dirOut = OUTRO_RE.test(nodes[iid].name) && !/(مقدم|intro|opening|شار)/i.test(nodes[iid].name);
         k.forEach(function (x) {
@@ -909,8 +909,10 @@ var DELETED_RE = /^(ال)?(حلقات\s*)?(ال)?(محذوف[ةه]?|مخفي[ة�
           (dirOut || OUTRO_RE.test(f.name) ? outros : intros).push(x);
         });
       }, function () {}); }))
-      .concat(laDirs.map(function (lid) { return loadKids(lid, force).then(function (k) { k.forEach(function (x) { if (nodes[x] && !nodes[x].folder) liveads.push(x); }); }, function () {}); }))
-      .concat(nxDirs.map(function (xid) { return loadKids(xid, force).then(function (k) { k.forEach(function (x) { if (nodes[x] && !nodes[x].folder) upnext.push(x); }); }, function () {}); }))
+      .concat(laDirs.map(function (lid) { return loadKids(lid, force).then(function (k) { var xn = nodes[lid] || {}; k.concat(xn.upnext || [], xn.intros || [], xn.outros || []).forEach(function (x) { if (nodes[x] && !nodes[x].folder && liveads.indexOf(x) < 0) liveads.push(x); }); }, function () {}); }))
+      .concat(nxDirs.map(function (xid) { return loadKids(xid, force).then(function (k) {
+        /* داخل مجلد «بعد قليل»: الفيديو اللي اسمه فيه «بعد قليل» (أو مقدمة/خاتمة) ينسحب من قائمته، فنرجّعه هنا */
+        var xn = nodes[xid] || {}; k.concat(xn.upnext || [], xn.intros || [], xn.outros || []).forEach(function (x) { if (nodes[x] && !nodes[x].folder && upnext.indexOf(x) < 0) upnext.push(x); }); }, function () {}); }))
       .concat(opDirs.map(function (oid) { return loadKids(oid, force).then(function (k) {
         k.forEach(function (x) { if (nodes[x] && !nodes[x].folder) opening.push({ id: x, name: nodes[x].name }); });
         (nodes[oid].auds || []).forEach(function (au) { opening.push({ id: au.id, name: au.name, audio: true }); });
@@ -3420,7 +3422,7 @@ function renew() {
   if (!canRenew()) return false;
   sset('mk_silent', '1'); Intro.stop && Intro.stop(); location.replace(authUrl(true)); return true;
 }
-var APP_V = '1797689452';
+var APP_V = '1797690053';
 function checkUpdate() {
   if (APP_V === 'dev' || !onSite() || !navigator.onLine || !$('player').hidden) return;
   fetch('./?u=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
